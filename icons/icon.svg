@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Фон с лёгким градиентом -->
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Скруглённый квадрат (как у иконок Chrome) -->
+  <rect x="4" y="4" width="120" height="120" rx="28" ry="28" fill="url(#bg)"/>
+  
+  <!-- Речевой пузырь -->
+  <path d="M32 38 
+           C32 30 38 24 46 24 
+           H82 
+           C90 24 96 30 96 38 
+           V68 
+           C96 76 90 82 82 82 
+           H62 
+           L48 96 
+           L52 82 
+           H46 
+           C38 82 32 76 32 68 
+           Z" 
+        fill="white"/>
+  
+  <!-- Зелёная галочка -->
+  <path d="M48 58 L58 68 L80 46" 
+        fill="none" 
+        stroke="#22C55E" 
+        stroke-width="8" 
+        stroke-linecap="round" 
+        stroke-linejoin="round"/>
+  
+  <!-- Красный кружок-индикатор (badge) -->
+  <circle cx="92" cy="36" r="14" fill="#EF4444"/>
+  <circle cx="92" cy="36" r="14" fill="none" stroke="white" stroke-width="3"/>
+</svg>
