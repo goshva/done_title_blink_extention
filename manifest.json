@@ -1,14 +1,14 @@
+
 {
   "manifest_version": 3,
-  "name": "Scroll-to-bottom Title Blinker",
-  "version": "1.0.0",
-  "description": "Мигает заголовком вкладки, когда появляется кнопка «Прокрутить вниз».",
+  "name": "ChatGPT Done Title Blinker",
+  "version": "2.0.0",
+  "description": "Мигает заголовком вкладки после завершения ответа ChatGPT.",
   "content_scripts": [
     {
       "matches": [
         "https://chatgpt.com/*",
-        "https://chat.openai.com/*",
-        "https://*.chatgpt.com/*"
+        "https://chat.openai.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
