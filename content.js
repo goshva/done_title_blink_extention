@@ -1,9 +1,9 @@
 (() => {
   'use strict';
-  if (window.__chatgptDoneBlinker231) return;
-  window.__chatgptDoneBlinker231 = true;
+  if (window.__chatgptDoneBlinker240) return;
+  window.__chatgptDoneBlinker240 = true;
 
-  const PREFIX = '[ChatGPT Done Blinker 2.3.2]';
+  const PREFIX = '[ChatGPT Done Blinker 2.4.0]';
   const ALERT_TITLE = '🔔 ChatGPT готов!';
   const POLL_MS = 250;
   const COMPLETION_DELAY_MS = 1200;
@@ -23,8 +23,34 @@
   let generationSeen = false;
   let missingSince = null;
   let lastFingerprint = '';
+  let destroyed = false;
 
-  const log = (...args) => console.log(PREFIX, ...args);
+  const log = (...args) => {
+    if (!destroyed) console.log(PREFIX, ...args);
+  };
+
+  // Проверка, что расширение ещё живо
+  function isContextValid() {
+    try {
+      return !!(chrome.runtime && chrome.runtime.id);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    if (blinkTimer) {
+      clearInterval(blinkTimer);
+      blinkTimer = null;
+    }
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    document.title = baseTitle;
+  }
 
   function visible(el) {
     if (!el || !el.isConnected) return false;
@@ -43,8 +69,6 @@
   }
 
   function extractAnswer() {
-    // Current ChatGPT DOM: assistant turn wrappers contain a dedicated response body.
-    // Iterate from the end because earlier assistant turns may be empty placeholders.
     const bodies = [
       ...document.querySelectorAll(
         'main [data-chatgpt-search-unit-key$=":assistant"] [data-response-body]'
@@ -58,14 +82,14 @@
       ).forEach(el => el.remove());
 
       const value = (clone.innerText || clone.textContent || '')
-        .replace(/\\u00a0/g, ' ')
-        .replace(/\\n{3,}/g, '\\n\\n')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
         .trim();
 
       if (value) return value;
     }
 
-    // Compatibility fallback for older ChatGPT DOM layouts.
+    // Fallback для старых DOM
     const legacyMessages = [
       ...document.querySelectorAll('[data-message-author-role="assistant"]')
     ];
@@ -80,8 +104,8 @@
       ).forEach(el => el.remove());
 
       const value = (clone.innerText || clone.textContent || '')
-        .replace(/\\u00a0/g, ' ')
-        .replace(/\\n{3,}/g, '\\n\\n')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
         .trim();
 
       if (value) return value;
@@ -91,9 +115,13 @@
   }
 
   function blink() {
-    if (blinkTimer) return;
+    if (blinkTimer || destroyed) return;
     baseTitle = document.title || baseTitle;
     blinkTimer = setInterval(() => {
+      if (destroyed || !isContextValid()) {
+        destroy();
+        return;
+      }
       blinkPhase = !blinkPhase;
       document.title = blinkPhase ? ALERT_TITLE : baseTitle;
     }, 700);
@@ -107,13 +135,18 @@
   }
 
   function sendReady() {
-    const answer = extractAnswer();
-    log('Generation ended. Assistant message nodes:', document.querySelectorAll('main [data-chatgpt-search-unit-key$=":assistant"] [data-response-body]').length,
-        'Extracted characters:', answer.length);
-    if (!answer) {
-      log('ERROR: answer text is empty; notification was not sent.');
+    if (destroyed || !isContextValid()) {
+      destroy();
       return;
     }
+
+    const answer = extractAnswer();
+    log('Generation ended. Extracted characters:', answer.length);
+    if (!answer) {
+      log('ERROR: answer text is empty');
+      return;
+    }
+
     const fingerprint = answer.slice(-600);
     if (fingerprint === lastFingerprint) {
       log('Duplicate answer skipped.');
@@ -121,33 +154,54 @@
     }
     lastFingerprint = fingerprint;
 
-    chrome.runtime.sendMessage({
-      type: 'CHATGPT_ANSWER_READY',
-      payload: { text: answer, title: 'ChatGPT: ответ готов', url: location.href, timestamp: Date.now() }
-    }, response => {
-      const error = chrome.runtime.lastError;
-      if (error) log('ERROR sending answer to service worker:', error.message);
-      else log('Service worker response:', response);
-    });
+    try {
+      chrome.runtime.sendMessage({
+        type: 'CHATGPT_ANSWER_READY',
+        payload: {
+          text: answer,
+          title: 'ChatGPT: ответ готов',
+          url: location.href,
+          timestamp: Date.now()
+        }
+      }, response => {
+        if (chrome.runtime.lastError) {
+          // Контекст умер — тихо выходим
+          destroy();
+          return;
+        }
+        log('Service worker response:', response);
+      });
+    } catch (e) {
+      destroy();
+    }
   }
 
   function tick() {
+    if (destroyed || !isContextValid()) {
+      destroy();
+      return;
+    }
+
     const stop = findStopButton();
     if (stop) {
       missingSince = null;
       if (!generationSeen) {
         generationSeen = true;
         stopBlink();
-        log('Generation detected. Stop control:', stop.getAttribute('aria-label'), stop.getAttribute('data-testid'));
+        log('Generation detected');
       }
       return;
     }
+
     if (!generationSeen) return;
+
     if (missingSince === null) {
       missingSince = Date.now();
       return;
     }
+
     if (Date.now() - missingSince < COMPLETION_DELAY_MS) return;
+
     generationSeen = false;
     missingSince = null;
     sendReady();
@@ -159,18 +213,23 @@
   });
   window.addEventListener('focus', stopBlink);
 
-  chrome.runtime.sendMessage({
-    type: 'CONTENT_SCRIPT_READY',
-    payload: { url: location.href, title: document.title }
-  }, response => {
-    const error = chrome.runtime.lastError;
-    if (error) log('ERROR during startup handshake:', error.message);
-    else log('Content script connected to service worker:', response);
-  });
+  // Первичный handshake
+  try {
+    chrome.runtime.sendMessage({
+      type: 'CONTENT_SCRIPT_READY',
+      payload: { url: location.href, title: document.title }
+    }, response => {
+      if (chrome.runtime.lastError) {
+        destroy();
+        return;
+      }
+      log('Content script connected:', response);
+    });
+  } catch (e) {
+    destroy();
+  }
 
-  setInterval(tick, POLL_MS);
+  let pollTimer = setInterval(tick, POLL_MS);
   tick();
-  log('Initialized. URL:', location.href,
-      'assistant response bodies:', document.querySelectorAll('main [data-chatgpt-search-unit-key$=":assistant"] [data-response-body]').length,
-      'stop control now:', Boolean(findStopButton()));
+  log('Initialized');
 })();

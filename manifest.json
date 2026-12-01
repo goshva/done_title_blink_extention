@@ -1,10 +1,9 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Done Title Blinker",
-  "version": "2.3.2",
-  "description": "Уведомление после завершения ответа ChatGPT; клик копирует полный ответ. Встроен отдельный тест уведомления и копирования.",
+  "version": "2.4.1",
+  "description": "Красный кружок на иконке после ответа ChatGPT. Клик по иконке копирует последний ответ.",
   "permissions": [
-    "notifications",
     "storage",
     "clipboardWrite",
     "offscreen"
@@ -17,8 +16,12 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "ChatGPT Done Blinker"
+    "default_title": "Скопировать последний ответ ChatGPT",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {
@@ -26,9 +29,7 @@
         "https://chatgpt.com/*",
         "https://chat.openai.com/*"
       ],
-      "js": [
-        "content.js"
-      ],
+      "js": ["content.js"],
       "run_at": "document_idle"
     }
   ],
